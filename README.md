@@ -18,11 +18,6 @@ Proyecto_final/
 - Java 17 o superior, Maven 3.9 o superior y MySQL 8.
 - Node.js 24.15+, Node.js 22.22.3 LTS o Node.js 26; npm 10+.
 
-Por defecto el backend usa `bd_colegio_genesis` en MySQL con el usuario `root` y
-la contraseña `admin`, igual que el proyecto de ejemplo. La base se crea al iniciar
-si el usuario tiene permisos. También se pueden definir `DB_URL`, `DB_USERNAME` y
-`DB_PASSWORD` antes de ejecutar Maven.
-
 ## Iniciar el proyecto
 
 Backend:
