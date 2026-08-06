@@ -1,0 +1,179 @@
+<div class="page">
+  <header class="page-heading page-heading-actions">
+    <div>
+      <span class="eyebrow">ADMINISTRACIÓN</span>
+      <h1>Gestión de usuarios</h1>
+      <p>Administra cuentas, roles y perfiles de docentes y estudiantes.</p>
+    </div>
+    <a class="primary-btn" routerLink="/usuarios/nuevo">
+      <app-icon name="plus" /><span>Nuevo usuario</span>
+    </a>
+  </header>
+
+  <section class="panel data-panel">
+    <div class="table-toolbar">
+      <div class="search-field">
+        <app-icon name="search" />
+        <input
+          type="search"
+          aria-label="Buscar usuarios"
+          placeholder="Buscar por nombre, DNI o correo..."
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event)"
+        />
+      </div>
+      <div class="filter-tabs" aria-label="Filtrar por rol">
+        <button [class.active]="roleFilter() === 'all'" (click)="roleFilter.set('all')">
+          Todos
+        </button>
+        <button [class.active]="roleFilter() === 'admin'" (click)="roleFilter.set('admin')">
+          Admin
+        </button>
+        <button [class.active]="roleFilter() === 'profesor'" (click)="roleFilter.set('profesor')">
+          Profesores
+        </button>
+        <button
+          [class.active]="roleFilter() === 'estudiante'"
+          (click)="roleFilter.set('estudiante')"
+        >
+          Estudiantes
+        </button>
+      </div>
+      <span class="result-count">{{ filteredUsers().length }} registros</span>
+    </div>
+
+    @if (error()) {
+      <div class="alert alert-error table-alert">
+        <app-icon name="alert" /><span>{{ error() }}</span>
+        <button type="button" (click)="loadUsers()">Reintentar</button>
+      </div>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>USUARIO</th>
+            <th>DNI / CORREO</th>
+            <th>ROL</th>
+            <th>ESTADO</th>
+            <th class="actions-column">ACCIONES</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            @for (row of [1, 2, 3, 4]; track row) {
+              <tr class="skeleton-row">
+                <td><i></i></td>
+                <td><i></i></td>
+                <td><i></i></td>
+                <td><i></i></td>
+                <td><i></i></td>
+              </tr>
+            }
+          } @else {
+            @for (user of filteredUsers(); track user.id_usuario) {
+              <tr>
+                <td data-label="Usuario">
+                  <div class="person-cell">
+                    <span class="table-avatar">{{ fullName(user) | initials }}</span>
+                    <div>
+                      <strong>{{ fullName(user) }}</strong
+                      ><small>Cuenta institucional</small>
+                    </div>
+                  </div>
+                </td>
+                <td data-label="Contacto">
+                  <span class="mono">{{ user.dni }}</span
+                  ><br /><small>{{ user.email }}</small>
+                </td>
+                <td data-label="Rol">
+                  <span class="role-badge" [class.admin]="user.rol === 'admin'">
+                    <app-icon [name]="user.rol === 'admin' ? 'shield' : 'user'" />{{
+                      roleLabel(user.rol)
+                    }}
+                  </span>
+                </td>
+                <td data-label="Estado">
+                  <span class="status-pill" [class.inactive]="!user.estado"
+                    ><i></i>{{ user.estado ? 'Activo' : 'Inactivo' }}</span
+                  >
+                </td>
+                <td data-label="Acciones">
+                  <div class="row-actions">
+                    <a
+                      class="table-action edit"
+                      [routerLink]="['/usuarios', user.id_usuario, 'editar']"
+                      aria-label="Editar usuario"
+                      ><app-icon name="edit"
+                    /></a>
+                    <button
+                      class="table-action delete"
+                      type="button"
+                      (click)="deleteCandidate.set(user)"
+                      aria-label="Eliminar usuario"
+                    >
+                      <app-icon name="trash" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5">
+                  <div class="empty-state">
+                    <span><app-icon name="users" /></span>
+                    <h3>No encontramos usuarios</h3>
+                    <p>Prueba con otro texto o filtro.</p>
+                    <button class="secondary-btn" type="button" (click)="clearFilters()">
+                      Limpiar filtros
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  @if (deleteCandidate(); as user) {
+    <div class="modal-backdrop" role="presentation" (click)="deleteCandidate.set(null)">
+      <section
+        class="confirm-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-title"
+        (click)="$event.stopPropagation()"
+      >
+        <button
+          class="modal-close"
+          type="button"
+          (click)="deleteCandidate.set(null)"
+          aria-label="Cerrar"
+        >
+          <app-icon name="close" />
+        </button>
+        <span class="modal-danger-icon"><app-icon name="trash" /></span>
+        <h2 id="delete-title">¿Eliminar usuario?</h2>
+        <p>
+          Se eliminará a <strong>{{ fullName(user) }}</strong> y su perfil académico relacionado.
+        </p>
+        <div class="modal-actions">
+          <button class="secondary-btn" type="button" (click)="deleteCandidate.set(null)">
+            Cancelar
+          </button>
+          <button
+            class="danger-btn"
+            type="button"
+            [disabled]="deleting()"
+            (click)="confirmDelete(user)"
+          >
+            {{ deleting() ? 'Eliminando...' : 'Sí, eliminar' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+</div>

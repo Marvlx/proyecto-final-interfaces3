@@ -1,0 +1,217 @@
+<div class="page form-page">
+  <nav class="breadcrumb" aria-label="Migas de pan">
+    <a routerLink="/usuarios">Usuarios</a><app-icon name="chevron-right" /><span>{{
+      editing() ? 'Editar usuario' : 'Nuevo usuario'
+    }}</span>
+  </nav>
+  <header class="page-heading">
+    <a class="back-link" routerLink="/usuarios" aria-label="Volver"
+      ><app-icon name="arrow-left"
+    /></a>
+    <div>
+      <span class="eyebrow">ADMINISTRACIÓN</span>
+      <h1>{{ editing() ? 'Editar usuario' : 'Registrar nuevo usuario' }}</h1>
+      <p>Completa la información necesaria para crear su cuenta institucional.</p>
+    </div>
+  </header>
+
+  @if (loadingRecord()) {
+    <div class="panel form-loading"><span class="spinner"></span> Cargando información...</div>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="save()" class="entity-form">
+      <section class="panel form-card">
+        <div class="form-section-head">
+          <span><app-icon name="user" /></span>
+          <div>
+            <h2>Información personal</h2>
+            <p>Identificación y contacto institucional.</p>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field-group">
+            <label for="nombre">Nombres <b>*</b></label
+            ><input
+              id="nombre"
+              appAutofocus
+              formControlName="nombre"
+              maxlength="100"
+              placeholder="María"
+            />
+            @if (invalid('nombre')) {
+              <small class="field-error">Ingresa los nombres.</small>
+            }
+          </div>
+          <div class="field-group">
+            <label for="apellido">Apellidos <b>*</b></label
+            ><input
+              id="apellido"
+              formControlName="apellido"
+              maxlength="100"
+              placeholder="Torres Salazar"
+            />
+            @if (invalid('apellido')) {
+              <small class="field-error">Ingresa los apellidos.</small>
+            }
+          </div>
+          <div class="field-group">
+            <label for="dni-form">DNI <b>*</b></label
+            ><input
+              id="dni-form"
+              formControlName="dni"
+              inputmode="numeric"
+              maxlength="8"
+              placeholder="12345678"
+            />
+            @if (invalid('dni')) {
+              <small class="field-error">{{
+                form.controls.dni.hasError('dniExists')
+                  ? 'Este DNI ya está registrado.'
+                  : 'El DNI debe contener 8 números.'
+              }}</small>
+            }
+          </div>
+          <div class="field-group">
+            <label for="email">Correo <b>*</b></label
+            ><input
+              id="email"
+              formControlName="email"
+              type="email"
+              maxlength="150"
+              placeholder="nombre@genesis.edu.pe"
+            />
+            @if (invalid('email')) {
+              <small class="field-error">{{
+                form.controls.email.hasError('emailExists')
+                  ? 'Este correo ya está registrado.'
+                  : 'Ingresa un correo válido.'
+              }}</small>
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="panel form-card">
+        <div class="form-section-head">
+          <span><app-icon name="shield" /></span>
+          <div>
+            <h2>Acceso al sistema</h2>
+            <p>Tipo de usuario, estado y contraseña.</p>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field-group">
+            <label for="rol">Rol <b>*</b></label
+            ><select id="rol" formControlName="rol">
+              <option value="ADMIN">Administrador</option>
+              <option value="PROFESOR">Profesor</option>
+              <option value="ESTUDIANTE">Estudiante</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="estado">Estado <b>*</b></label
+            ><select id="estado" formControlName="estado">
+              <option [ngValue]="true">Activo</option>
+              <option [ngValue]="false">Inactivo</option>
+            </select>
+          </div>
+          <div class="field-group span-2">
+            <label for="password-form">Contraseña {{ editing() ? '(opcional)' : '*' }}</label>
+            <div class="input-wrap plain">
+              <app-icon name="lock" /><input
+                id="password-form"
+                formControlName="password"
+                [type]="showPassword() ? 'text' : 'password'"
+                maxlength="64"
+                [placeholder]="editing() ? 'Dejar en blanco para conservar' : 'Mínimo 6 caracteres'"
+              /><button
+                class="input-action"
+                type="button"
+                (click)="showPassword.set(!showPassword())"
+              >
+                <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" />
+              </button>
+            </div>
+            @if (invalid('password')) {
+              <small class="field-error">Usa entre 6 y 64 caracteres.</small>
+            }
+          </div>
+        </div>
+      </section>
+
+      @if (form.controls.rol.value === 'PROFESOR') {
+        <section class="panel form-card">
+          <div class="form-section-head">
+            <span><app-icon name="book" /></span>
+            <div>
+              <h2>Perfil docente</h2>
+              <p>Información profesional del profesor.</p>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field-group">
+              <label>Especialidad <b>*</b></label
+              ><input formControlName="especialidad" maxlength="150" placeholder="Matemática" />
+            </div>
+            <div class="field-group">
+              <label>Grado académico <b>*</b></label
+              ><input
+                formControlName="grado_academico"
+                maxlength="100"
+                placeholder="Licenciado en Educación"
+              />
+            </div>
+            <div class="field-group">
+              <label>Teléfono <b>*</b></label
+              ><input formControlName="telefono" maxlength="20" placeholder="987654321" />
+            </div>
+          </div>
+        </section>
+      }
+
+      @if (form.controls.rol.value === 'ESTUDIANTE') {
+        <section class="panel form-card">
+          <div class="form-section-head">
+            <span><app-icon name="users" /></span>
+            <div>
+              <h2>Perfil del estudiante</h2>
+              <p>Datos escolares y de contacto familiar.</p>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field-group">
+              <label>DNI del apoderado <b>*</b></label
+              ><input
+                formControlName="dni_apoderado"
+                inputmode="numeric"
+                maxlength="8"
+                placeholder="45879612"
+              />
+            </div>
+            <div class="field-group">
+              <label>Teléfono <b>*</b></label
+              ><input formControlName="telefono" maxlength="20" placeholder="987654321" />
+            </div>
+            <div class="field-group">
+              <label>Fecha de nacimiento <b>*</b></label
+              ><input formControlName="fecha_nacimiento" type="date" />
+            </div>
+          </div>
+        </section>
+      }
+
+      @if (error()) {
+        <div class="alert alert-error">
+          <app-icon name="alert" /><span>{{ error() }}</span>
+        </div>
+      }
+      <div class="form-actions">
+        <a class="secondary-btn" routerLink="/usuarios">Cancelar</a
+        ><button class="primary-btn" type="submit" [disabled]="saving()">
+          <app-icon name="check" />{{
+            saving() ? 'Guardando...' : editing() ? 'Guardar cambios' : 'Registrar usuario'
+          }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

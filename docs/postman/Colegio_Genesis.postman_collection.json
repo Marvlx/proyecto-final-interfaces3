@@ -1,0 +1,255 @@
+{
+  "info": {
+    "_postman_id": "e3a7353d-2b86-4d89-9823-8e5446749fa3",
+    "name": "Colegio Genesis API - Pruebas funcionales",
+    "description": "Coleccion educativa para verificar Swagger, autenticacion JWT, base de datos, CRUD de cursos y autorizacion por roles. Los datos temporales se eliminan al finalizar.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Swagger: especificacion OpenAPI",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/v3/api-docs"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Swagger responde 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('La especificacion identifica la API', () => pm.expect(json.info.title).to.eql('Colegio Genesis API'));",
+              "pm.test('Swagger declara Bearer JWT', () => pm.expect(json.components.securitySchemes.bearerAuth).to.exist);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Login administrador",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"dni\": \"12345678\",\n  \"password\": \"Admin123\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Login correcto', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Devuelve JWT y rol admin', () => { pm.expect(json.token).to.be.a('string').and.not.empty; pm.expect(json.usuario.rol).to.eql('admin'); });",
+              "pm.collectionVariables.set('adminToken', json.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Base de datos: listar entidades principales",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/api/usuarios"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Consulta autenticada responde 200', () => pm.response.to.have.status(200));",
+              "const users = pm.response.json();",
+              "pm.test('La base contiene usuarios iniciales', () => pm.expect(users.length).to.be.above(2));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - CRUD: crear seccion temporal",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre_seccion\": \"Temporal Postman\",\n  \"periodo_academico\": \"2099-I\",\n  \"capacidad_maxima\": 20,\n  \"estado\": true\n}"
+        },
+        "url": "{{baseUrl}}/api/secciones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Seccion creada', () => pm.response.to.have.status(201));",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('tempSectionId', json.id_seccion);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - CRUD: crear curso temporal",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_seccion\": {{tempSectionId}},\n  \"nombre\": \"Curso temporal Postman\",\n  \"descripcion\": \"Registro creado por la coleccion\",\n  \"estado\": true\n}"
+        },
+        "url": "{{baseUrl}}/api/cursos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Curso creado', () => pm.response.to.have.status(201));",
+              "const json = pm.response.json();",
+              "pm.test('Curso conserva la relacion con seccion', () => pm.expect(json.id_seccion).to.eql(Number(pm.collectionVariables.get('tempSectionId'))));",
+              "pm.collectionVariables.set('tempCourseId', json.id_curso);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - CRUD: actualizar curso temporal",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_seccion\": {{tempSectionId}},\n  \"nombre\": \"Curso temporal actualizado\",\n  \"descripcion\": \"Registro actualizado por la coleccion\",\n  \"estado\": true\n}"
+        },
+        "url": "{{baseUrl}}/api/cursos/{{tempCourseId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Curso actualizado', () => pm.response.to.have.status(200));",
+              "pm.test('El nuevo nombre fue persistido', () => pm.expect(pm.response.json().nombre).to.eql('Curso temporal actualizado'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - CRUD: eliminar curso temporal",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/api/cursos/{{tempCourseId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Curso eliminado', () => pm.response.to.have.status(204));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Limpieza: eliminar seccion temporal",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/api/secciones/{{tempSectionId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Seccion temporal eliminada', () => pm.response.to.have.status(204));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Login estudiante",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"dni\": \"75190346\",\n  \"password\": \"Alumno1\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Login de estudiante correcto', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('studentToken', json.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Roles: estudiante no administra usuarios",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+        "url": "{{baseUrl}}/api/usuarios"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Spring bloquea el rol sin permiso', () => pm.response.to.have.status(403));",
+              "pm.test('El error mantiene el contrato de la API', () => pm.expect(pm.response.json().status).to.eql(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Seguridad: peticion anonima rechazada",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/cursos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('La API exige JWT', () => pm.response.to.have.status(401));"]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:9090" },
+    { "key": "adminToken", "value": "" },
+    { "key": "studentToken", "value": "" },
+    { "key": "tempSectionId", "value": "" },
+    { "key": "tempCourseId", "value": "" }
+  ]
+}

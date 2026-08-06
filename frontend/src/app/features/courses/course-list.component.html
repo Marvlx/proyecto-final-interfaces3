@@ -1,0 +1,197 @@
+<div class="page">
+  <header class="page-heading page-heading-actions">
+    <div>
+      <span class="eyebrow">OFERTA ACADÉMICA</span>
+      <h1>Gestión de cursos</h1>
+      <p>Organiza los cursos por sección y periodo académico.</p>
+    </div>
+    @if (auth.hasRole(['admin'])) {
+      <a class="primary-btn" routerLink="/cursos/nuevo"
+        ><app-icon name="plus" /><span>Nuevo curso</span></a
+      >
+    }
+  </header>
+
+  <section class="course-summary">
+    <article>
+      <span class="stat-icon purple"><app-icon name="book" /></span>
+      <div>
+        <small>CURSOS REGISTRADOS</small><strong>{{ courseService.courses().length }}</strong>
+      </div>
+    </article>
+    <article>
+      <span class="stat-icon cyan"><app-icon name="users" /></span>
+      <div>
+        <small>SECCIONES ACTIVAS</small><strong>{{ activeSections() }}</strong>
+      </div>
+    </article>
+    <article class="summary-message">
+      <app-icon name="sparkles" />
+      <p>
+        <strong>Oferta organizada</strong
+        ><span>Consulta los cursos disponibles por sección y periodo académico.</span>
+      </p>
+    </article>
+  </section>
+
+  <section class="panel data-panel">
+    <div class="table-toolbar">
+      <div class="search-field">
+        <app-icon name="search" /><input
+          type="search"
+          aria-label="Buscar cursos"
+          placeholder="Buscar por curso o descripción..."
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event)"
+        />
+      </div>
+      <div class="hours-filter">
+        <label for="section-filter">Sección</label
+        ><select
+          id="section-filter"
+          [ngModel]="sectionFilter()"
+          (ngModelChange)="sectionFilter.set(+$event)"
+        >
+          <option [ngValue]="0">Todas</option>
+          @for (section of sections.sections(); track section.id_seccion) {
+            <option [ngValue]="section.id_seccion">{{ section.nombre_seccion }}</option>
+          }
+        </select>
+      </div>
+      <span class="result-count">{{ filteredCourses().length }} cursos</span>
+    </div>
+
+    @if (error()) {
+      <div class="alert alert-error table-alert">
+        <app-icon name="alert" /><span>{{ error() }}</span
+        ><button type="button" (click)="loadCourses()">Reintentar</button>
+      </div>
+    }
+
+    <div class="table-wrap course-table">
+      <table>
+        <thead>
+          <tr>
+            <th>CURSO</th>
+            <th>SECCIÓN / PERIODO</th>
+            <th>DESCRIPCIÓN</th>
+            <th>ESTADO</th>
+            @if (auth.hasRole(['admin'])) {
+              <th class="actions-column">ACCIONES</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            @for (row of [1, 2, 3, 4]; track row) {
+              <tr class="skeleton-row">
+                <td><i></i></td>
+                <td><i></i></td>
+                <td><i></i></td>
+                <td><i></i></td>
+                <td><i></i></td>
+              </tr>
+            }
+          } @else {
+            @for (course of filteredCourses(); track course.id_curso; let index = $index) {
+              <tr>
+                <td data-label="Curso">
+                  <div class="course-name-cell">
+                    <span class="course-symbol" [attr.data-color]="index % 4"
+                      ><app-icon name="book"
+                    /></span>
+                    <div>
+                      <strong>{{ course.nombre }}</strong
+                      ><small>Curso del periodo vigente</small>
+                    </div>
+                  </div>
+                </td>
+                <td data-label="Sección">
+                  <strong>{{ course.nombre_seccion }}</strong
+                  ><br /><small>{{ periodFor(course.id_seccion) }}</small>
+                </td>
+                <td data-label="Descripción">
+                  <p class="description-cell">{{ course.descripcion }}</p>
+                </td>
+                <td data-label="Estado">
+                  <span class="status-pill" [class.inactive]="!course.estado"
+                    ><i></i>{{ course.estado ? 'Activo' : 'Inactivo' }}</span
+                  >
+                </td>
+                @if (auth.hasRole(['admin'])) {
+                  <td data-label="Acciones">
+                    <div class="row-actions">
+                      <a
+                        class="table-action edit"
+                        [routerLink]="['/cursos', course.id_curso, 'editar']"
+                        aria-label="Editar curso"
+                        ><app-icon name="edit" /></a
+                      ><button
+                        class="table-action delete"
+                        type="button"
+                        (click)="deleteCandidate.set(course)"
+                        aria-label="Eliminar curso"
+                      >
+                        <app-icon name="trash" />
+                      </button>
+                    </div>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="auth.hasRole(['admin']) ? 5 : 4">
+                  <div class="empty-state">
+                    <span><app-icon name="book" /></span>
+                    <h3>No encontramos cursos</h3>
+                    <p>Ajusta la búsqueda o sección.</p>
+                    <button class="secondary-btn" type="button" (click)="clearFilters()">
+                      Limpiar filtros
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  @if (deleteCandidate(); as course) {
+    <div class="modal-backdrop" role="presentation" (click)="deleteCandidate.set(null)">
+      <section
+        class="confirm-modal"
+        role="dialog"
+        aria-modal="true"
+        (click)="$event.stopPropagation()"
+      >
+        <button
+          class="modal-close"
+          type="button"
+          (click)="deleteCandidate.set(null)"
+          aria-label="Cerrar"
+        >
+          <app-icon name="close" /></button
+        ><span class="modal-danger-icon"><app-icon name="trash" /></span>
+        <h2>¿Eliminar curso?</h2>
+        <p>
+          Se eliminará <strong>{{ course.nombre }}</strong
+          >. No será posible si tiene notas o asignaciones.
+        </p>
+        <div class="modal-actions">
+          <button class="secondary-btn" type="button" (click)="deleteCandidate.set(null)">
+            Cancelar</button
+          ><button
+            class="danger-btn"
+            type="button"
+            [disabled]="deleting()"
+            (click)="confirmDelete(course)"
+          >
+            {{ deleting() ? 'Eliminando...' : 'Sí, eliminar' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+</div>

@@ -1,0 +1,170 @@
+<div class="page dashboard-page">
+  <header class="page-heading welcome-row">
+    <div>
+      <span class="eyebrow">GESTIÓN ACADÉMICA 2026</span>
+      <h1>Buenos días, {{ firstName() }} <span class="wave">👋</span></h1>
+      <p>{{ welcomeMessage() }}</p>
+    </div>
+    <a class="primary-btn" routerLink="/academico"
+      ><span>Ir a {{ academicAction() }}</span
+      ><app-icon name="arrow-right"
+    /></a>
+  </header>
+
+  @if (error()) {
+    <div class="alert alert-error">
+      <app-icon name="alert" />
+      <span>{{ error() }}</span>
+      <button type="button" (click)="loadDashboard()">Reintentar</button>
+    </div>
+  }
+
+  <section class="stats-grid" aria-label="Resumen institucional">
+    <article class="stat-card">
+      <span class="stat-icon purple"><app-icon name="users" /></span>
+      <div>
+        <small>{{ auth.hasRole(['admin']) ? 'USUARIOS REGISTRADOS' : 'PERFIL ACTIVO' }}</small
+        ><strong class="role-stat">{{
+          auth.hasRole(['admin']) ? users.users().length : auth.session()?.position
+        }}</strong>
+        <p>
+          <b><app-icon name="check" />{{ profileSummary() }}</b>
+        </p>
+      </div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon blue"><app-icon name="book" /></span>
+      <div>
+        <small>CURSOS DISPONIBLES</small><strong>{{ courses.courses().length }}</strong>
+        <p>
+          <b><app-icon name="check" /> Vigentes</b> en el periodo
+        </p>
+      </div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon cyan"><app-icon name="calendar" /></span>
+      <div>
+        <small>{{ auth.hasRole(['estudiante']) ? 'MIS MATRÍCULAS' : 'SECCIONES ACTIVAS' }}</small
+        ><strong>{{
+          auth.hasRole(['estudiante']) ? enrollments.enrollments().length : activeSections()
+        }}</strong>
+        <p>
+          <b><app-icon name="calendar" /> 2026-II</b> periodo actual
+        </p>
+      </div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon amber"><app-icon name="check" /></span>
+      <div>
+        <small>{{
+          auth.hasRole(['profesor'])
+            ? 'NOTAS REGISTRADAS'
+            : auth.hasRole(['estudiante'])
+              ? 'MI PROMEDIO'
+              : 'MATRÍCULAS'
+        }}</small
+        ><strong>{{ fourthMetric() }}</strong>
+        <p>
+          <b><app-icon name="sparkles" /> Datos del periodo</b> actual
+        </p>
+      </div>
+    </article>
+  </section>
+
+  <section class="dashboard-grid">
+    <article class="panel activity-panel">
+      <div class="panel-head">
+        <div>
+          <h2>Panorama académico</h2>
+          <p>Lo más importante del periodo en un solo lugar</p>
+        </div>
+        <span class="status-pill"><i></i> Periodo vigente</span>
+      </div>
+      <div class="timeline">
+        <div class="timeline-item">
+          <span class="timeline-icon purple"><app-icon name="users" /></span>
+          <p>
+            <strong>Tu espacio académico</strong
+            ><small>Consulta las opciones disponibles para tu cuenta</small>
+          </p>
+          <time>Personal</time>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-icon blue"><app-icon name="book" /></span>
+          <p>
+            <strong>Oferta por sección</strong
+            ><small
+              >{{ courses.courses().length }} cursos disponibles en
+              {{ sections.sections().length }} secciones</small
+            >
+          </p>
+          <time>2026-II</time>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-icon cyan"><app-icon name="calendar" /></span>
+          <p>
+            <strong>Seguimiento académico</strong
+            ><small>Consulta matrículas, cursos y calificaciones del periodo</small>
+          </p>
+          <time>Al día</time>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-icon amber"><app-icon name="shield" /></span>
+          <p>
+            <strong>Acompañamiento escolar</strong><small>{{ guidanceMessage() }}</small>
+          </p>
+          <time>2026-II</time>
+        </div>
+      </div>
+    </article>
+
+    <article class="panel quick-panel">
+      <div class="panel-head">
+        <div>
+          <h2>Accesos rápidos</h2>
+          <p>Continúa con una tarea frecuente</p>
+        </div>
+      </div>
+      <div class="quick-links">
+        @if (auth.hasRole(['admin'])) {
+          <a routerLink="/usuarios/nuevo"
+            ><span class="quick-icon purple"><app-icon name="plus" /></span>
+            <div><strong>Nuevo usuario</strong><small>Cuenta y perfil</small></div>
+            <app-icon name="chevron-right"
+          /></a>
+          <a routerLink="/cursos/nuevo"
+            ><span class="quick-icon blue"><app-icon name="plus" /></span>
+            <div><strong>Nuevo curso</strong><small>Oferta por sección</small></div>
+            <app-icon name="chevron-right"
+          /></a>
+        }
+        <a routerLink="/academico"
+          ><span class="quick-icon cyan"><app-icon name="calendar" /></span>
+          <div>
+            <strong>{{ academicAction() }}</strong
+            ><small>Procesos académicos</small>
+          </div>
+          <app-icon name="chevron-right"
+        /></a>
+        <a routerLink="/cursos"
+          ><span class="quick-icon blue"><app-icon name="book" /></span>
+          <div><strong>Ver cursos</strong><small>Consulta la oferta</small></div>
+          <app-icon name="chevron-right"
+        /></a>
+      </div>
+    </article>
+  </section>
+
+  <section class="academic-banner">
+    <div class="banner-copy">
+      <span class="eyebrow light">PERIODO ACADÉMICO</span>
+      <h2>Gestión 2026 · Segundo semestre</h2>
+      <p>Consulta el avance académico correspondiente al periodo vigente.</p>
+    </div>
+    <div class="progress-copy">
+      <span><b>Avance del periodo</b><b>42%</b></span>
+      <div class="progress"><i></i></div>
+      <small>Inicio: 04 ago. · Fin: 19 dic.</small>
+    </div>
+  </section>
+</div>

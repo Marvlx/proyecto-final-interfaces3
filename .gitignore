@@ -1,0 +1,36 @@
+# Backend
+backend/target/
+
+# Frontend
+frontend/.angular/
+frontend/dist/
+frontend/node_modules/
+
+# Local and generated files
+.pnpm-store/
+output/
+tmp/
+*.log
+coverage/
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+~$*
+
+# Environment variables and local-only configuration
+.env
+.env.*
+!.env.example
+*.local
+application-local.properties
+application-local.yml
+application-local.yaml
+
+# IDE and operating system
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

@@ -1,0 +1,76 @@
+<div class="app-layout" [class.menu-open]="menuOpen()">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <a routerLink="/dashboard" (click)="closeMenu()" aria-label="Ir al panel general">
+        <img src="/assets/images/logo-colegio-genesis.png" alt="Colegio Génesis" />
+      </a>
+      <span class="portal-label">Portal académico</span>
+    </div>
+
+    <nav aria-label="Navegación principal">
+      <p class="nav-label">MENÚ PRINCIPAL</p>
+      <a routerLink="/dashboard" routerLinkActive="active" (click)="closeMenu()">
+        <app-icon name="grid" />
+        <span>Panel general</span>
+      </a>
+      @if (auth.hasRole(['admin'])) {
+        <a routerLink="/usuarios" routerLinkActive="active" (click)="closeMenu()">
+          <app-icon name="users" />
+          <span>Usuarios</span>
+        </a>
+      }
+      <a routerLink="/cursos" routerLinkActive="active" (click)="closeMenu()">
+        <app-icon name="book" />
+        <span>Cursos</span>
+      </a>
+      <a routerLink="/academico" routerLinkActive="active" (click)="closeMenu()">
+        <app-icon name="calendar" />
+        <span>{{ academicLabel() }}</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <button class="logout-button" type="button" (click)="auth.logout()">
+        <app-icon name="logout" />
+        <span>Cerrar sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <button
+    class="sidebar-scrim"
+    type="button"
+    aria-label="Cerrar menú"
+    (click)="closeMenu()"
+  ></button>
+
+  <section class="main-area">
+    <header class="topbar">
+      <button
+        class="icon-button menu-button"
+        type="button"
+        (click)="menuOpen.set(!menuOpen())"
+        aria-label="Abrir menú"
+      >
+        <app-icon name="menu" />
+      </button>
+      <div class="topbar-context">
+        <span>Sistema de Gestión Académica</span>
+      </div>
+      <div class="topbar-spacer"></div>
+      <button class="icon-button notification" type="button" aria-label="Notificaciones">
+        <app-icon name="bell" />
+        <i></i>
+      </button>
+      <div class="topbar-divider"></div>
+      <div class="profile">
+        <div class="avatar">{{ auth.session()?.name || '' | initials }}</div>
+        <div class="profile-copy">
+          <strong>{{ auth.session()?.name }}</strong>
+          <small>{{ auth.session()?.position }}</small>
+        </div>
+      </div>
+    </header>
+    <main><router-outlet /></main>
+  </section>
+</div>

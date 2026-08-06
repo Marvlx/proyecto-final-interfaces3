@@ -1,0 +1,104 @@
+<div class="page form-page">
+  <nav class="breadcrumb" aria-label="Migas de pan">
+    <a routerLink="/cursos">Cursos</a><app-icon name="chevron-right" /><span>{{
+      editing() ? 'Editar curso' : 'Nuevo curso'
+    }}</span>
+  </nav>
+  <header class="page-heading">
+    <a class="back-link" routerLink="/cursos" aria-label="Volver"
+      ><app-icon name="arrow-left"
+    /></a>
+    <div>
+      <span class="eyebrow">OFERTA ACADÉMICA</span>
+      <h1>{{ editing() ? 'Editar curso' : 'Registrar nuevo curso' }}</h1>
+      <p>Asocia el curso con una sección del periodo académico.</p>
+    </div>
+  </header>
+  @if (loadingRecord()) {
+    <div class="panel form-loading"><span class="spinner"></span> Cargando información...</div>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="save()" class="entity-form compact-form">
+      <section class="panel form-card">
+        <div class="form-section-head">
+          <span><app-icon name="book" /></span>
+          <div>
+            <h2>Información del curso</h2>
+            <p>Nombre, sección, descripción y estado.</p>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field-group">
+            <label for="course-name">Nombre <b>*</b></label
+            ><input
+              id="course-name"
+              appAutofocus
+              formControlName="nombre"
+              maxlength="150"
+              placeholder="Matemática"
+            />
+            @if (invalid('nombre')) {
+              <small class="field-error">Ingresa un nombre.</small>
+            }
+          </div>
+          <div class="field-group">
+            <label for="section">Sección <b>*</b></label
+            ><select id="section" formControlName="id_seccion">
+              <option [ngValue]="0" disabled>Selecciona una sección</option>
+              @for (section of sections.sections(); track section.id_seccion) {
+                <option [ngValue]="section.id_seccion">
+                  {{ section.nombre_seccion }} · {{ section.periodo_academico }}
+                </option>
+              }
+            </select>
+            @if (invalid('id_seccion')) {
+              <small class="field-error">Selecciona una sección.</small>
+            }
+          </div>
+          <div class="field-group span-2">
+            <label for="course-description">Descripción</label
+            ><textarea
+              id="course-description"
+              formControlName="descripcion"
+              rows="5"
+              maxlength="2000"
+              placeholder="Describe los aprendizajes del curso..."
+            ></textarea>
+            <div class="field-meta">
+              <small>{{ form.controls.descripcion.value.length }}/2000</small>
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="course-state">Estado</label
+            ><select id="course-state" formControlName="estado">
+              <option [ngValue]="true">Activo</option>
+              <option [ngValue]="false">Inactivo</option>
+            </select>
+          </div>
+        </div>
+        <div class="permission-note">
+          <app-icon name="info" />
+          <p>
+            <strong>Relación con secciones</strong
+            ><span
+              >La sección determina el periodo y los estudiantes que pueden recibir notas en
+              este curso.</span
+            >
+          </p>
+        </div>
+      </section>
+      @if (error()) {
+        <div class="alert alert-error">
+          <app-icon name="alert" /><span>{{ error() }}</span>
+        </div>
+      }
+      <div class="form-actions">
+        <a class="secondary-btn" routerLink="/cursos">Cancelar</a
+        ><button class="primary-btn" type="submit" [disabled]="saving()">
+          <app-icon name="check" />{{
+            saving() ? 'Guardando...' : editing() ? 'Guardar cambios' : 'Registrar curso'
+          }}
+        </button>
+      </div>
+    </form>
+  }
+</div>
