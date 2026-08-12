@@ -75,6 +75,7 @@
             <th>CURSO</th>
             <th>SECCIÓN / PERIODO</th>
             <th>DESCRIPCIÓN</th>
+            <th>FECHA DE CREACIÓN</th>
             <th>ESTADO</th>
             @if (auth.hasRole(['admin'])) {
               <th class="actions-column">ACCIONES</th>
@@ -90,6 +91,9 @@
                 <td><i></i></td>
                 <td><i></i></td>
                 <td><i></i></td>
+                @if (auth.hasRole(['admin'])) {
+                  <td><i></i></td>
+                }
               </tr>
             }
           } @else {
@@ -112,6 +116,9 @@
                 </td>
                 <td data-label="Descripción">
                   <p class="description-cell">{{ course.descripcion }}</p>
+                </td>
+                <td data-label="Fecha de creación">
+                  {{ course.fecha_creacion | date: 'dd/MM/yyyy, HH:mm' }}
                 </td>
                 <td data-label="Estado">
                   <span class="status-pill" [class.inactive]="!course.estado"
@@ -140,7 +147,7 @@
               </tr>
             } @empty {
               <tr>
-                <td [attr.colspan]="auth.hasRole(['admin']) ? 5 : 4">
+                <td [attr.colspan]="auth.hasRole(['admin']) ? 6 : 5">
                   <div class="empty-state">
                     <span><app-icon name="book" /></span>
                     <h3>No encontramos cursos</h3>

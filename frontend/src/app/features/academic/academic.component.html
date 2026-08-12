@@ -177,10 +177,21 @@
             (ngSubmit)="saveAssignment()"
           >
             <div class="field-group">
-              <label>Docente</label
+              <label for="teacher-search">Buscar docente</label>
+              <input
+                id="teacher-search"
+                type="search"
+                placeholder="Nombre, DNI o especialidad"
+                [ngModel]="teacherSearch()"
+                (ngModelChange)="teacherSearch.set($event)"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            </div>
+            <div class="field-group">
+              <label>Docente ({{ filteredTeachers().length }} opciones)</label
               ><select formControlName="id_docente">
                 <option [ngValue]="0" disabled>Selecciona</option>
-                @for (teacher of people.teachers(); track teacher.id_docente) {
+                @for (teacher of filteredTeachers(); track teacher.id_docente) {
                   <option [ngValue]="teacher.id_docente">
                     {{ teacher.nombre }} · {{ teacher.especialidad }}
                   </option>
@@ -257,10 +268,21 @@
             (ngSubmit)="saveEnrollment()"
           >
             <div class="field-group">
-              <label>Estudiante</label
+              <label for="student-search">Buscar estudiante</label>
+              <input
+                id="student-search"
+                type="search"
+                placeholder="Nombre o DNI"
+                [ngModel]="studentSearch()"
+                (ngModelChange)="studentSearch.set($event)"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            </div>
+            <div class="field-group">
+              <label>Estudiante ({{ filteredStudents().length }} opciones)</label
               ><select formControlName="id_alumno">
                 <option [ngValue]="0" disabled>Selecciona</option>
-                @for (student of people.students(); track student.id_alumno) {
+                @for (student of filteredStudents(); track student.id_alumno) {
                   <option [ngValue]="student.id_alumno">
                     {{ student.nombre }} · {{ student.dni }}
                   </option>
@@ -279,7 +301,14 @@
               </select>
             </div>
             <div class="field-group">
-              <label>Fecha</label><input type="date" formControlName="fecha_matricula" />
+              <label>Fecha de matrícula</label
+              ><input
+                type="date"
+                [value]="enrollmentDate()"
+                readonly
+                aria-readonly="true"
+                title="La fecha se asigna automáticamente"
+              />
             </div>
             <div class="field-group">
               <label>Estado</label
@@ -357,12 +386,12 @@
           <div class="panel-head">
             <div>
               <h2>Consulta de alumnos</h2>
-              <p>Estudiantes disponibles para el registro de notas.</p>
+              <p>Estudiantes matriculados en el curso seleccionado.</p>
             </div>
-            <span class="result-count">{{ people.students().length }} alumnos</span>
+            <span class="result-count">{{ gradeStudents().length }} alumnos</span>
           </div>
           <div class="compact-list">
-            @for (student of people.students(); track student.id_alumno) {
+            @for (student of gradeStudents(); track student.id_alumno) {
               <div>
                 <span class="quick-icon cyan"><app-icon name="user" /></span>
                 <p>
@@ -371,7 +400,7 @@
                 </p>
               </div>
             } @empty {
-              <p class="muted-copy">No hay alumnos registrados.</p>
+              <p class="muted-copy">Selecciona un curso para consultar sus alumnos.</p>
             }
           </div>
         </article>
@@ -436,11 +465,19 @@
           <div class="field-group">
             <label>Estudiante</label
             ><select formControlName="id_alumno">
-              <option [ngValue]="0" disabled>Selecciona</option>
-              @for (student of people.students(); track student.id_alumno) {
-                <option [ngValue]="student.id_alumno">{{ student.nombre }}</option>
+              <option [ngValue]="0" disabled>
+                {{ selectedGradeCourseId() ? 'Selecciona' : 'Primero selecciona un curso' }}
+              </option>
+              @for (student of gradeStudents(); track student.id_alumno) {
+                <option [ngValue]="student.id_alumno">
+                  {{ student.nombre }} ·
+                  {{ gradeCountFor(selectedGradeCourseId(), student.id_alumno) }}/3 notas
+                </option>
               }
             </select>
+            @if (selectedGradeStudentId()) {
+              <small>{{ selectedStudentGradeCount() }} de 3 calificaciones registradas</small>
+            }
           </div>
           <div class="field-group">
             <label>Evaluación</label

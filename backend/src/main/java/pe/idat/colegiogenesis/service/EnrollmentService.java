@@ -11,21 +11,25 @@ import pe.idat.colegiogenesis.exception.BusinessException;
 import pe.idat.colegiogenesis.exception.ResourceNotFoundException;
 import pe.idat.colegiogenesis.model.Matricula;
 import pe.idat.colegiogenesis.model.Seccion;
+import pe.idat.colegiogenesis.repository.AsignacionCursoRepository;
 import pe.idat.colegiogenesis.repository.MatriculaRepository;
 
 @Service
 public class EnrollmentService {
 
     private final MatriculaRepository repository;
+    private final AsignacionCursoRepository assignmentRepository;
     private final PeopleService peopleService;
     private final SectionService sectionService;
 
     public EnrollmentService(
         MatriculaRepository repository,
+        AsignacionCursoRepository assignmentRepository,
         PeopleService peopleService,
         SectionService sectionService
     ) {
         this.repository = repository;
+        this.assignmentRepository = assignmentRepository;
         this.peopleService = peopleService;
         this.sectionService = sectionService;
     }
@@ -38,6 +42,19 @@ public class EnrollmentService {
     @Transactional(readOnly = true)
     public List<EnrollmentResponse> findForStudent(String dni) {
         return repository.findByAlumnoUsuarioDni(dni).stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<EnrollmentResponse> findForTeacher(String dni) {
+        List<Integer> sectionIds = assignmentRepository.findByDocenteUsuarioDni(dni).stream()
+            .filter(item -> Boolean.TRUE.equals(item.getEstado()))
+            .map(item -> item.getCurso().getSeccion().getIdSeccion())
+            .distinct()
+            .toList();
+        if (sectionIds.isEmpty()) return List.of();
+        return repository.findBySeccionIdSeccionInAndEstadoTrue(sectionIds).stream()
+            .map(this::toResponse)
+            .toList();
     }
 
     @Transactional
@@ -76,7 +93,6 @@ public class EnrollmentService {
         }
         enrollment.setAlumno(peopleService.requireStudent(request.idAlumno()));
         enrollment.setSeccion(section);
-        enrollment.setFechaMatricula(request.fechaMatricula());
         enrollment.setEstado(active);
     }
 

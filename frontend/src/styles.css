@@ -488,6 +488,12 @@ textarea:focus-visible {
   box-shadow: 0 0 0 4px rgba(104, 72, 237, 0.09);
 }
 
+.field-group > input[readonly] {
+  cursor: not-allowed;
+  color: var(--ink-500);
+  background: #f1f2f6;
+}
+
 .input-wrap {
   height: 49px;
   display: flex;

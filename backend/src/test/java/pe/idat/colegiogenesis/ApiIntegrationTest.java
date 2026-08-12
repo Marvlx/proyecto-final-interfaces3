@@ -26,6 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import pe.idat.colegiogenesis.config.DataInitializer;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 class ApiIntegrationTest {
@@ -54,6 +56,9 @@ class ApiIntegrationTest {
     @Autowired
     private DataSource dataSource;
 
+    @Autowired
+    private DataInitializer dataInitializer;
+
     @Test
     void h2SchemaAndDemoDataAreOperational() throws Exception {
         try (Connection connection = dataSource.getConnection()) {
@@ -63,6 +68,46 @@ class ApiIntegrationTest {
             Integer count = jdbcTemplate.queryForObject("select count(*) from " + table, Integer.class);
             assertTrue(count != null && count > 0, "La tabla " + table + " debe contener datos de prueba");
         });
+    }
+
+    @Test
+    void demoDataIncludesTheExpandedAcademicCatalog() {
+        assertEquals(8, jdbcTemplate.queryForObject("select count(*) from usuario", Integer.class));
+        assertEquals(2, jdbcTemplate.queryForObject(
+            "select count(*) from usuario u join rol r on r.id_rol = u.id_rol where r.nombre_rol = 'PROFESOR'",
+            Integer.class
+        ));
+        assertEquals(5, jdbcTemplate.queryForObject(
+            "select count(*) from usuario u join rol r on r.id_rol = u.id_rol where r.nombre_rol = 'ESTUDIANTE'",
+            Integer.class
+        ));
+        assertEquals(3, jdbcTemplate.queryForObject("select count(*) from seccion", Integer.class));
+        assertEquals(3, jdbcTemplate.queryForObject("select count(*) from curso", Integer.class));
+        assertEquals(3, jdbcTemplate.queryForObject("select count(*) from asignacion_curso", Integer.class));
+        assertEquals(5, jdbcTemplate.queryForObject("select count(*) from matricula", Integer.class));
+        assertEquals(15, jdbcTemplate.queryForObject("select count(*) from nota_curso", Integer.class));
+        assertEquals(5, jdbcTemplate.queryForObject(
+            "select count(*) from (select id_alumno, id_curso from nota_curso group by id_alumno, id_curso having count(*) = 3) grades",
+            Integer.class
+        ));
+        assertEquals(5, jdbcTemplate.queryForObject(
+            "select count(*) from (select id_alumno, id_curso from nota_curso group by id_alumno, id_curso having sum(ponderacion) = 100) weighted_grades",
+            Integer.class
+        ));
+    }
+
+    @Test
+    void demoDataInitializerDoesNotDuplicateRecords() {
+        List<Integer> countsBefore = TABLES.stream()
+            .map(table -> jdbcTemplate.queryForObject("select count(*) from " + table, Integer.class))
+            .toList();
+
+        dataInitializer.run();
+
+        List<Integer> countsAfter = TABLES.stream()
+            .map(table -> jdbcTemplate.queryForObject("select count(*) from " + table, Integer.class))
+            .toList();
+        assertEquals(countsBefore, countsAfter);
     }
 
     @Test
@@ -175,29 +220,162 @@ class ApiIntegrationTest {
         int courseId = initialGrade.get("id_curso").asInt();
         int studentId = initialGrade.get("id_alumno").asInt();
 
-        int secondGradeId = createGrade(token, courseId, studentId, "Practica calificada 2", "15.00");
-        int thirdGradeId = createGrade(token, courseId, studentId, "Examen parcial", "18.00");
-
         mockMvc.perform(put("/api/notas/{id}", initialGradeId)
                 .header("Authorization", bearer(token))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(gradeJson(courseId, studentId, "Practica calificada 1 actualizada", "16.00")))
+                .content(gradeJson(
+                    courseId,
+                    studentId,
+                    initialGrade.get("nombre_evaluacion").asText(),
+                    "16.00",
+                    initialGrade.get("ponderacion").asText()
+                )))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.calificacion").value(16.0));
 
         mockMvc.perform(post("/api/notas")
                 .header("Authorization", bearer(token))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(gradeJson(courseId, studentId, "Evaluacion excedente", "20.00")))
+                .content(gradeJson(courseId, studentId, "Evaluacion excedente", "20.00", "33.00")))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.message").value("Solo se permiten 3 notas por alumno y curso."));
 
-        mockMvc.perform(delete("/api/notas/{id}", secondGradeId)
+        mockMvc.perform(put("/api/notas/{id}", initialGradeId)
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(gradeJson(
+                    courseId,
+                    studentId,
+                    initialGrade.get("nombre_evaluacion").asText(),
+                    initialGrade.get("calificacion").asText(),
+                    initialGrade.get("ponderacion").asText()
+                )))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void teacherOnlyListsAssignedCoursesAndTheirActiveEnrollments() throws Exception {
+        String adminToken = login("12345678", "Admin123");
+        String teacherToken = login("68125470", "Docente1");
+
+        String sectionBody = mockMvc.perform(post("/api/secciones")
+                .header("Authorization", bearer(adminToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "nombre_seccion": "Sin asignacion docente",
+                      "periodo_academico": "2099-II",
+                      "capacidad_maxima": 20,
+                      "estado": true
+                    }
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        int sectionId = objectMapper.readTree(sectionBody).get("id_seccion").asInt();
+
+        String courseBody = mockMvc.perform(post("/api/cursos")
+                .header("Authorization", bearer(adminToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "id_seccion": %d,
+                      "nombre": "Curso no asignado",
+                      "descripcion": "No debe aparecer para el docente",
+                      "estado": true
+                    }
+                    """.formatted(sectionId)))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        int unassignedCourseId = objectMapper.readTree(courseBody).get("id_curso").asInt();
+
+        String teacherCoursesBody = mockMvc.perform(get("/api/cursos")
+                .header("Authorization", bearer(teacherToken)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        JsonNode teacherCourses = objectMapper.readTree(teacherCoursesBody);
+        assertTrue(teacherCourses.isArray() && teacherCourses.size() > 0);
+        assertTrue(teacherCourses.findValues("id_curso").stream()
+            .noneMatch(id -> id.asInt() == unassignedCourseId));
+
+        mockMvc.perform(get("/api/matriculas")
+                .header("Authorization", bearer(teacherToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].estado").value(true));
+
+        mockMvc.perform(delete("/api/cursos/{id}", unassignedCourseId)
+                .header("Authorization", bearer(adminToken)))
+            .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/secciones/{id}", sectionId)
+                .header("Authorization", bearer(adminToken)))
+            .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void enrollmentDateIsImmutableAndGradeWeightDefaultsToThirtyThree() throws Exception {
+        String token = login("12345678", "Admin123");
+
+        String enrollmentsBody = mockMvc.perform(get("/api/matriculas")
+                .header("Authorization", bearer(token)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        JsonNode enrollment = objectMapper.readTree(enrollmentsBody).get(0);
+        int enrollmentId = enrollment.get("id_matricula").asInt();
+        String originalDate = enrollment.get("fecha_matricula").asText();
+
+        mockMvc.perform(put("/api/matriculas/{id}", enrollmentId)
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "id_alumno": %d,
+                      "id_seccion": %d,
+                      "fecha_matricula": "1999-01-01",
+                      "estado": true
+                    }
+                    """.formatted(
+                        enrollment.get("id_alumno").asInt(),
+                        enrollment.get("id_seccion").asInt()
+                    )))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.fecha_matricula").value(originalDate));
+
+        String gradesBody = mockMvc.perform(get("/api/notas")
+                .header("Authorization", bearer(token)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        JsonNode grade = null;
+        for (JsonNode item : objectMapper.readTree(gradesBody)) {
+            if (item.get("ponderacion").asDouble() == 33.0) {
+                grade = item;
+                break;
+            }
+        }
+        if (grade == null) throw new IllegalStateException("No encontramos una nota con peso 33%.");
+
+        mockMvc.perform(delete("/api/notas/{id}", grade.get("id_nota").asInt())
                 .header("Authorization", bearer(token)))
             .andExpect(status().isNoContent());
-        mockMvc.perform(delete("/api/notas/{id}", thirdGradeId)
-                .header("Authorization", bearer(token)))
-            .andExpect(status().isNoContent());
+
+        String createdBody = mockMvc.perform(post("/api/notas")
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "id_curso": %d,
+                      "id_alumno": %d,
+                      "nombre_evaluacion": "%s",
+                      "calificacion": %s
+                    }
+                    """.formatted(
+                        grade.get("id_curso").asInt(),
+                        grade.get("id_alumno").asInt(),
+                        grade.get("nombre_evaluacion").asText(),
+                        grade.get("calificacion").asText()
+                    )))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.ponderacion").value(33.0))
+            .andReturn().getResponse().getContentAsString();
+        assertTrue(objectMapper.readTree(createdBody).get("id_nota").asInt() > 0);
     }
 
     @Test
@@ -227,31 +405,21 @@ class ApiIntegrationTest {
         return "Bearer " + token;
     }
 
-    private int createGrade(
-        String token,
+    private String gradeJson(
         int courseId,
         int studentId,
         String evaluation,
-        String grade
-    ) throws Exception {
-        String body = mockMvc.perform(post("/api/notas")
-                .header("Authorization", bearer(token))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(gradeJson(courseId, studentId, evaluation, grade)))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(body).get("id_nota").asInt();
-    }
-
-    private String gradeJson(int courseId, int studentId, String evaluation, String grade) {
+        String grade,
+        String weight
+    ) {
         return """
             {
               "id_curso": %d,
               "id_alumno": %d,
               "nombre_evaluacion": "%s",
               "calificacion": %s,
-              "ponderacion": 30.00
+              "ponderacion": %s
             }
-            """.formatted(courseId, studentId, evaluation, grade);
+            """.formatted(courseId, studentId, evaluation, grade, weight);
     }
 }

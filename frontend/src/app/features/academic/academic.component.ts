@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, finalize, forkJoin, of } from 'rxjs';
 import { Assignment, Enrollment, Grade, Section } from '../../core/models/academic.model';
 import { AssignmentService } from '../../core/services/assignment.service';
@@ -15,7 +15,7 @@ import { calculateWeightedAverage } from '../../shared/utils/grade.util';
 
 @Component({
   standalone: true,
-  imports: [ReactiveFormsModule, IconComponent],
+  imports: [FormsModule, ReactiveFormsModule, IconComponent],
   templateUrl: './academic.component.html',
 })
 export class AcademicComponent implements OnInit {
@@ -26,6 +26,11 @@ export class AcademicComponent implements OnInit {
   readonly editingAssignmentId = signal<number | null>(null);
   readonly editingEnrollmentId = signal<number | null>(null);
   readonly editingGradeId = signal<number | null>(null);
+  readonly teacherSearch = signal('');
+  readonly studentSearch = signal('');
+  readonly enrollmentDate = signal(this.localDate());
+  readonly selectedGradeCourseId = signal(0);
+  readonly selectedGradeStudentId = signal(0);
   readonly isAdmin = computed(() => this.auth.hasRole(['admin']));
   readonly isProfessor = computed(() => this.auth.hasRole(['profesor']));
   readonly isStudent = computed(() => this.auth.hasRole(['estudiante']));
@@ -49,9 +54,50 @@ export class AcademicComponent implements OnInit {
   });
   readonly availableGradeCourses = computed(() => {
     if (this.isAdmin()) return this.courses.courses();
-    const ids = new Set(this.assignments.assignments().map((item) => item.id_curso));
+    const ids = new Set(
+      this.assignments
+        .assignments()
+        .filter((item) => item.estado)
+        .map((item) => item.id_curso),
+    );
     return this.courses.courses().filter((item) => ids.has(item.id_curso));
   });
+  readonly filteredTeachers = computed(() => {
+    const query = this.teacherSearch().trim().toLocaleLowerCase('es');
+    if (!query) return this.people.teachers();
+    return this.people
+      .teachers()
+      .filter((teacher) =>
+        `${teacher.nombre} ${teacher.dni} ${teacher.especialidad}`
+          .toLocaleLowerCase('es')
+          .includes(query),
+      );
+  });
+  readonly filteredStudents = computed(() => {
+    const query = this.studentSearch().trim().toLocaleLowerCase('es');
+    if (!query) return this.people.students();
+    return this.people
+      .students()
+      .filter((student) =>
+        `${student.nombre} ${student.dni}`.toLocaleLowerCase('es').includes(query),
+      );
+  });
+  readonly gradeStudents = computed(() => {
+    const course = this.courses
+      .courses()
+      .find((item) => item.id_curso === this.selectedGradeCourseId());
+    if (!course) return [];
+    const enrolledStudentIds = new Set(
+      this.enrollments
+        .enrollments()
+        .filter((item) => item.estado && item.id_seccion === course.id_seccion)
+        .map((item) => item.id_alumno),
+    );
+    return this.people.students().filter((student) => enrolledStudentIds.has(student.id_alumno));
+  });
+  readonly selectedStudentGradeCount = computed(() =>
+    this.gradeCountFor(this.selectedGradeCourseId(), this.selectedGradeStudentId()),
+  );
   readonly sectionForm;
   readonly assignmentForm;
   readonly enrollmentForm;
@@ -81,7 +127,6 @@ export class AcademicComponent implements OnInit {
     this.enrollmentForm = fb.nonNullable.group({
       id_alumno: [0, Validators.min(1)],
       id_seccion: [0, Validators.min(1)],
-      fecha_matricula: [this.localDate(), Validators.required],
       estado: [true],
     });
     this.gradeForm = fb.nonNullable.group({
@@ -89,8 +134,21 @@ export class AcademicComponent implements OnInit {
       id_alumno: [0, Validators.min(1)],
       nombre_evaluacion: ['', Validators.required],
       calificacion: [0, [Validators.required, Validators.min(0), Validators.max(20)]],
-      ponderacion: [20, [Validators.required, Validators.min(1), Validators.max(100)]],
+      ponderacion: [33, [Validators.required, Validators.min(1), Validators.max(100)]],
     });
+    this.gradeForm.controls.id_curso.valueChanges.subscribe((courseId) => {
+      this.selectedGradeCourseId.set(courseId);
+      const selectedStudentId = this.gradeForm.controls.id_alumno.value;
+      if (
+        selectedStudentId &&
+        !this.gradeStudents().some((student) => student.id_alumno === selectedStudentId)
+      ) {
+        this.gradeForm.controls.id_alumno.setValue(0);
+      }
+    });
+    this.gradeForm.controls.id_alumno.valueChanges.subscribe((studentId) =>
+      this.selectedGradeStudentId.set(studentId),
+    );
   }
 
   ngOnInit(): void {
@@ -106,7 +164,7 @@ export class AcademicComponent implements OnInit {
       teachers: this.isAdmin() ? this.people.getTeachers() : of([]),
       students: !this.isStudent() ? this.people.getStudents() : of([]),
       assignments: !this.isStudent() ? this.assignments.getAll() : of([]),
-      enrollments: !this.isProfessor() ? this.enrollments.getAll() : of([]),
+      enrollments: this.enrollments.getAll(),
     })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
@@ -148,6 +206,7 @@ export class AcademicComponent implements OnInit {
     );
   }
   editAssignment(item: Assignment): void {
+    this.teacherSearch.set('');
     this.editingAssignmentId.set(item.id_asignacion);
     this.assignmentForm.setValue({
       id_docente: item.id_docente,
@@ -157,41 +216,45 @@ export class AcademicComponent implements OnInit {
   }
   cancelAssignmentEdit(): void {
     this.editingAssignmentId.set(null);
+    this.teacherSearch.set('');
     this.assignmentForm.reset({ id_docente: 0, id_curso: 0, estado: true });
   }
   saveEnrollment(): void {
     if (this.enrollmentForm.invalid) return this.touch(this.enrollmentForm);
     const id = this.editingEnrollmentId();
     const value = this.enrollmentForm.getRawValue();
-    this.run(
-      id ? this.enrollments.update(id, value) : this.enrollments.create(value),
-      () => {
-        this.cancelEnrollmentEdit();
-        this.sections.getAll().subscribe();
-      },
-    );
+    this.run(id ? this.enrollments.update(id, value) : this.enrollments.create(value), () => {
+      this.cancelEnrollmentEdit();
+      this.sections.getAll().subscribe();
+    });
   }
   editEnrollment(item: Enrollment): void {
+    this.studentSearch.set('');
     this.editingEnrollmentId.set(item.id_matricula);
+    this.enrollmentDate.set(item.fecha_matricula);
     this.enrollmentForm.setValue({
       id_alumno: item.id_alumno,
       id_seccion: item.id_seccion,
-      fecha_matricula: item.fecha_matricula,
       estado: item.estado,
     });
   }
   cancelEnrollmentEdit(): void {
     this.editingEnrollmentId.set(null);
+    this.studentSearch.set('');
+    this.enrollmentDate.set(this.localDate());
     this.enrollmentForm.reset({
       id_alumno: 0,
       id_seccion: 0,
-      fecha_matricula: this.localDate(),
       estado: true,
     });
   }
   saveGrade(): void {
     if (this.gradeForm.invalid) return this.touch(this.gradeForm);
     const id = this.editingGradeId();
+    if (!id && this.selectedStudentGradeCount() >= 3) {
+      this.error.set('Solo se permiten 3 notas por alumno y curso.');
+      return;
+    }
     const value = this.gradeForm.getRawValue();
     this.run(id ? this.grades.update(id, value) : this.grades.create(value), () =>
       this.cancelGradeEdit(),
@@ -214,15 +277,19 @@ export class AcademicComponent implements OnInit {
       id_alumno: 0,
       nombre_evaluacion: '',
       calificacion: 0,
-      ponderacion: 20,
+      ponderacion: 33,
     });
+  }
+  gradeCountFor(courseId: number, studentId: number): number {
+    if (!courseId || !studentId) return 0;
+    return this.grades
+      .grades()
+      .filter((grade) => grade.id_curso === courseId && grade.id_alumno === studentId).length;
   }
   averageFor(item: Grade): string {
     const related = this.grades
       .grades()
-      .filter(
-        (grade) => grade.id_curso === item.id_curso && grade.id_alumno === item.id_alumno,
-      );
+      .filter((grade) => grade.id_curso === item.id_curso && grade.id_alumno === item.id_alumno);
     const value = calculateWeightedAverage(related);
     return value === null ? '—' : value.toFixed(1);
   }
@@ -257,12 +324,10 @@ export class AcademicComponent implements OnInit {
   private run(request: Observable<unknown>, success?: () => void): void {
     this.saving.set(true);
     this.error.set('');
-    request
-      .pipe(finalize(() => this.saving.set(false)))
-      .subscribe({
-        next: () => success?.(),
-        error: (response: HttpErrorResponse) =>
-          this.error.set(response.error?.message || 'No se pudo completar la operación.'),
-      });
+    request.pipe(finalize(() => this.saving.set(false))).subscribe({
+      next: () => success?.(),
+      error: (response: HttpErrorResponse) =>
+        this.error.set(response.error?.message || 'No se pudo completar la operación.'),
+    });
   }
 }

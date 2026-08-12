@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -11,7 +12,7 @@ import { IconComponent } from '../../shared/components/icon.component';
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent],
+  imports: [DatePipe, FormsModule, RouterLink, IconComponent],
   templateUrl: './course-list.component.html',
 })
 export class CourseListComponent implements OnInit {

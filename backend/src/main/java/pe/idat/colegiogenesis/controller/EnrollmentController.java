@@ -25,7 +25,7 @@ import pe.idat.colegiogenesis.service.EnrollmentService;
 
 @RestController
 @RequestMapping("/api/matriculas")
-@PreAuthorize("hasAnyRole('ADMIN','ESTUDIANTE')")
+@PreAuthorize("hasAnyRole('ADMIN','PROFESOR','ESTUDIANTE')")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 public class EnrollmentController {
 
@@ -35,9 +35,11 @@ public class EnrollmentController {
 
     @GetMapping
     public List<EnrollmentResponse> findAll(Authentication authentication) {
-        return AuthorizationUtils.hasRole(authentication, "ADMIN")
-            ? service.findAll()
-            : service.findForStudent(authentication.getName());
+        if (AuthorizationUtils.hasRole(authentication, "ADMIN")) return service.findAll();
+        if (AuthorizationUtils.hasRole(authentication, "PROFESOR")) {
+            return service.findForTeacher(authentication.getName());
+        }
+        return service.findForStudent(authentication.getName());
     }
 
     @PostMapping

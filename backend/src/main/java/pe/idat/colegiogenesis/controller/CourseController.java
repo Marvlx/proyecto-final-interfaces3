@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,6 +20,7 @@ import jakarta.validation.Valid;
 import pe.idat.colegiogenesis.config.OpenApiConfig;
 import pe.idat.colegiogenesis.dto.CourseRequest;
 import pe.idat.colegiogenesis.dto.CourseResponse;
+import pe.idat.colegiogenesis.security.AuthorizationUtils;
 import pe.idat.colegiogenesis.service.CourseService;
 
 @RestController
@@ -33,7 +35,11 @@ public class CourseController {
     }
 
     @GetMapping
-    public List<CourseResponse> findAll() { return service.findAll(); }
+    public List<CourseResponse> findAll(Authentication authentication) {
+        return AuthorizationUtils.hasRole(authentication, "PROFESOR")
+            ? service.findForTeacher(authentication.getName())
+            : service.findAll();
+    }
 
     @GetMapping("/{id}")
     public CourseResponse findById(@PathVariable Integer id) { return service.findById(id); }

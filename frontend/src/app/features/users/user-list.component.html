@@ -56,6 +56,7 @@
             <th>USUARIO</th>
             <th>DNI / CORREO</th>
             <th>ROL</th>
+            <th>FECHA DE CREACIÓN</th>
             <th>ESTADO</th>
             <th class="actions-column">ACCIONES</th>
           </tr>
@@ -64,6 +65,7 @@
           @if (loading()) {
             @for (row of [1, 2, 3, 4]; track row) {
               <tr class="skeleton-row">
+                <td><i></i></td>
                 <td><i></i></td>
                 <td><i></i></td>
                 <td><i></i></td>
@@ -94,6 +96,9 @@
                     }}
                   </span>
                 </td>
+                <td data-label="Fecha de creación">
+                  {{ user.fecha_creacion | date: 'dd/MM/yyyy, HH:mm' }}
+                </td>
                 <td data-label="Estado">
                   <span class="status-pill" [class.inactive]="!user.estado"
                     ><i></i>{{ user.estado ? 'Activo' : 'Inactivo' }}</span
@@ -120,7 +125,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="5">
+                <td colspan="6">
                   <div class="empty-state">
                     <span><app-icon name="users" /></span>
                     <h3>No encontramos usuarios</h3>

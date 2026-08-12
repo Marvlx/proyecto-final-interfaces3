@@ -15,6 +15,9 @@ public record GradeRequest(
     @JsonProperty("id_alumno") @NotNull Integer idAlumno,
     @JsonProperty("nombre_evaluacion") @NotBlank @Size(max = 100) String nombreEvaluacion,
     @NotNull @DecimalMin("0.00") @DecimalMax("20.00") BigDecimal calificacion,
-    @NotNull @DecimalMin("0.01") @DecimalMax("100.00") BigDecimal ponderacion
+    @DecimalMin("0.01") @DecimalMax("100.00") BigDecimal ponderacion
 ) {
+    public GradeRequest {
+        if (ponderacion == null) ponderacion = new BigDecimal("33.00");
+    }
 }

@@ -58,7 +58,6 @@ export interface Enrollment {
 export interface EnrollmentPayload {
   id_alumno: number;
   id_seccion: number;
-  fecha_matricula: string;
   estado: boolean;
 }
 

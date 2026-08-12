@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -10,7 +11,7 @@ import { InitialsPipe } from '../../shared/pipes/initials.pipe';
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent, InitialsPipe],
+  imports: [DatePipe, FormsModule, RouterLink, IconComponent, InitialsPipe],
   templateUrl: './user-list.component.html',
 })
 export class UserListComponent implements OnInit {
